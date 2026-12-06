@@ -205,6 +205,12 @@ class ReservationApiTest {
     }
 
     @Test
+    void unknownUrl_returns404NotServerError() throws Exception {
+        mockMvc.perform(get("/favicon.ico"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void getInvoice_unknownReservation_returns404() throws Exception {
         mockMvc.perform(get("/api/v1/invoices/RES-does-not-exist"))
                 .andExpect(status().isNotFound())

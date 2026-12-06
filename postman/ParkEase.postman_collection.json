@@ -1,0 +1,655 @@
+{
+  "info": {
+    "name": "ParkEase Backend",
+    "description": "Semua endpoint ParkEase. Jalankan aplikasi dulu (mvnw spring-boot:run), lalu jalankan folder secara berurutan atau pakai Collection Runner. Request 'Create' otomatis menyimpan reservationId ke collection variable.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "reservationId", "value": "" },
+    { "key": "cancelId", "value": "" },
+    { "key": "futureCancelId", "value": "" },
+    { "key": "noShowId", "value": "" },
+    { "key": "pendingId", "value": "" },
+    { "key": "fill1Id", "value": "" },
+    { "key": "fill2Id", "value": "" },
+    { "key": "fill3Id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Alur utama",
+      "item": [
+        {
+          "name": "Cek slot tersedia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Slot terurut: lantai 0 dulu', () => {",
+                  "    const slots = pm.response.json();",
+                  "    pm.expect(slots.length).to.be.above(0);",
+                  "    pm.expect(slots[0].floorLevel).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/lots/LOT-JKT01/availability?vehicleType=CAR&startTime=2024-03-15T09:00:00&endTime=2024-03-15T13:00:00"
+          }
+        },
+        {
+          "name": "Buat reservasi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Status PENDING', () => pm.expect(body.status).to.eql('PENDING'));",
+                  "pm.collectionVariables.set('reservationId', body.reservationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lotId\": \"LOT-JKT01\",\n  \"vehicleType\": \"CAR\",\n  \"licensePlate\": \"B 1234 XYZ\",\n  \"customerId\": \"CUST-001\",\n  \"plannedStartTime\": \"2024-03-15T09:00:00\",\n  \"plannedEndTime\": \"2024-03-15T13:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations"
+          }
+        },
+        {
+          "name": "Check-in",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status ACTIVE', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actualStartTime\": \"2024-03-15T09:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations/{{reservationId}}/check-in"
+          }
+        },
+        {
+          "name": "Perpanjang reservasi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('plannedEndTime jadi 15:00', () => pm.expect(pm.response.json().plannedEndTime).to.eql('2024-03-15T15:00:00'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newEndTime\": \"2024-03-15T15:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations/{{reservationId}}/extend"
+          }
+        },
+        {
+          "name": "Check-out (buat invoice)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Status COMPLETED', () => pm.expect(body.reservation.status).to.eql('COMPLETED'));",
+                  "pm.test('Total Case A = 17500.00', () => pm.expect(body.invoice.totalAmount).to.eql('17500.00'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actualEndTime\": \"2024-03-15T12:45:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations/{{reservationId}}/check-out"
+          }
+        },
+        {
+          "name": "Ambil invoice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('billedDurationMinutes = 210', () => pm.expect(pm.response.json().billedDurationMinutes).to.eql(210));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/invoices/{{reservationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Cancel",
+      "item": [
+        {
+          "name": "Buat reservasi (untuk dicancel)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('cancelId', pm.response.json().reservationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lotId\": \"LOT-JKT01\",\n  \"vehicleType\": \"CAR\",\n  \"licensePlate\": \"B 2222 CC\",\n  \"customerId\": \"CUST-002\",\n  \"plannedStartTime\": \"2024-03-16T09:00:00\",\n  \"plannedEndTime\": \"2024-03-16T11:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations"
+          }
+        },
+        {
+          "name": "Cancel (late = true, tanggal sudah lewat)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Status CANCELLED', () => pm.expect(body.status).to.eql('CANCELLED'));",
+                  "pm.test('lateCancellation true', () => pm.expect(body.lateCancellation).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"change of plans\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations/{{cancelId}}"
+          }
+        },
+        {
+          "name": "Buat reservasi masa depan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('futureCancelId', pm.response.json().reservationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lotId\": \"LOT-JKT01\",\n  \"vehicleType\": \"CAR\",\n  \"licensePlate\": \"B 5678 ABC\",\n  \"customerId\": \"CUST-003\",\n  \"plannedStartTime\": \"2030-01-10T09:00:00\",\n  \"plannedEndTime\": \"2030-01-10T11:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations"
+          }
+        },
+        {
+          "name": "Cancel (late = false)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('lateCancellation false', () => pm.expect(pm.response.json().lateCancellation).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"no longer needed\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations/{{futureCancelId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. No-show",
+      "item": [
+        {
+          "name": "Buat reservasi (untuk no-show)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('noShowId', pm.response.json().reservationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lotId\": \"LOT-JKT01\",\n  \"vehicleType\": \"CAR\",\n  \"licensePlate\": \"B 3333 DD\",\n  \"customerId\": \"CUST-004\",\n  \"plannedStartTime\": \"2024-03-17T09:00:00\",\n  \"plannedEndTime\": \"2024-03-17T11:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations"
+          }
+        },
+        {
+          "name": "Check-in telat 31 menit -> NO_SHOW",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status NO_SHOW', () => pm.expect(pm.response.json().status).to.eql('NO_SHOW'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actualStartTime\": \"2024-03-17T09:31:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations/{{noShowId}}/check-in"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Error 400 & 404",
+      "item": [
+        {
+          "name": "400 - body tidak valid",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Ada daftar invalidFields', () => pm.expect(pm.response.json().invalidFields.length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lotId\": \"SALAH\",\n  \"vehicleType\": \"CAR\",\n  \"licensePlate\": \"\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations"
+          }
+        },
+        {
+          "name": "400 - vehicleType tidak dikenal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/lots/LOT-JKT01/availability?vehicleType=BIKE&startTime=2024-03-15T09:00:00&endTime=2024-03-15T10:00:00"
+          }
+        },
+        {
+          "name": "404 - lot tidak ada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/lots/LOT-NOPE1/availability?vehicleType=CAR&startTime=2024-03-15T09:00:00&endTime=2024-03-15T10:00:00"
+          }
+        },
+        {
+          "name": "404 - invoice tidak ada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/invoices/RES-tidak-ada"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Error 422",
+      "item": [
+        {
+          "name": "Buat reservasi (tetap PENDING)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('pendingId', pm.response.json().reservationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lotId\": \"LOT-JKT01\",\n  \"vehicleType\": \"CAR\",\n  \"licensePlate\": \"B 4444 EE\",\n  \"customerId\": \"CUST-005\",\n  \"plannedStartTime\": \"2024-03-18T09:00:00\",\n  \"plannedEndTime\": \"2024-03-18T11:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations"
+          }
+        },
+        {
+          "name": "422 - check-out sebelum check-in",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actualEndTime\": \"2024-03-18T10:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations/{{pendingId}}/check-out"
+          }
+        },
+        {
+          "name": "422 - check-in terlalu cepat",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actualStartTime\": \"2024-03-18T08:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations/{{pendingId}}/check-in"
+          }
+        },
+        {
+          "name": "422 - endTime sebelum startTime",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lotId\": \"LOT-JKT01\",\n  \"vehicleType\": \"CAR\",\n  \"licensePlate\": \"B 4444 EE\",\n  \"customerId\": \"CUST-005\",\n  \"plannedStartTime\": \"2024-03-18T11:00:00\",\n  \"plannedEndTime\": \"2024-03-18T09:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations"
+          }
+        },
+        {
+          "name": "Bersih-bersih: cancel reservasi PENDING",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/reservations/{{pendingId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Error 409 (slot penuh)",
+      "description": "LOT-JKT01 punya 3 slot mobil. Tiga booking pertama berhasil, yang keempat ditolak 409. Di akhir, ketiga booking dicancel supaya folder ini bisa dijalankan ulang.",
+      "item": [
+        {
+          "name": "Booking 1 dari 3",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('fill1Id', pm.response.json().reservationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lotId\": \"LOT-JKT01\",\n  \"vehicleType\": \"CAR\",\n  \"licensePlate\": \"B 1111 AA\",\n  \"customerId\": \"CUST-101\",\n  \"plannedStartTime\": \"2024-03-20T09:00:00\",\n  \"plannedEndTime\": \"2024-03-20T13:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations"
+          }
+        },
+        {
+          "name": "Booking 2 dari 3",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('fill2Id', pm.response.json().reservationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lotId\": \"LOT-JKT01\",\n  \"vehicleType\": \"CAR\",\n  \"licensePlate\": \"B 1112 AA\",\n  \"customerId\": \"CUST-102\",\n  \"plannedStartTime\": \"2024-03-20T09:00:00\",\n  \"plannedEndTime\": \"2024-03-20T13:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations"
+          }
+        },
+        {
+          "name": "Booking 3 dari 3",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('fill3Id', pm.response.json().reservationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lotId\": \"LOT-JKT01\",\n  \"vehicleType\": \"CAR\",\n  \"licensePlate\": \"B 1113 AA\",\n  \"customerId\": \"CUST-103\",\n  \"plannedStartTime\": \"2024-03-20T09:00:00\",\n  \"plannedEndTime\": \"2024-03-20T13:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations"
+          }
+        },
+        {
+          "name": "409 - booking ke-4 ditolak",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Ada pesan error', () => pm.expect(pm.response.json().message).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lotId\": \"LOT-JKT01\",\n  \"vehicleType\": \"CAR\",\n  \"licensePlate\": \"B 1114 AA\",\n  \"customerId\": \"CUST-104\",\n  \"plannedStartTime\": \"2024-03-20T10:00:00\",\n  \"plannedEndTime\": \"2024-03-20T11:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/reservations"
+          }
+        },
+        {
+          "name": "Bersih-bersih: cancel booking 1",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/v1/reservations/{{fill1Id}}" }
+        },
+        {
+          "name": "Bersih-bersih: cancel booking 2",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/v1/reservations/{{fill2Id}}" }
+        },
+        {
+          "name": "Bersih-bersih: cancel booking 3",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/v1/reservations/{{fill3Id}}" }
+        }
+      ]
+    }
+  ]
+}
