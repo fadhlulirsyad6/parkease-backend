@@ -13,12 +13,14 @@ import java.math.BigDecimal;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class RateCard {
 
+    public static final int DEFAULT_GRACE_MINUTES = 15;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, unique = true)
     private VehicleType vehicleType;
 
     @Column(nullable = false, precision = 12, scale = 2)
@@ -30,12 +32,18 @@ public class RateCard {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal overnightSurcharge;
 
-    private final int gracePeriodMinutes = 15;
+    private int gracePeriodMinutes;
 
     public RateCard(VehicleType vehicleType, BigDecimal hourlyRate, BigDecimal dailyCap, BigDecimal overnightSurcharge) {
+        this(vehicleType, hourlyRate, dailyCap, overnightSurcharge, DEFAULT_GRACE_MINUTES);
+    }
+
+    public RateCard(VehicleType vehicleType, BigDecimal hourlyRate, BigDecimal dailyCap,
+                    BigDecimal overnightSurcharge, int gracePeriodMinutes) {
         this.vehicleType = vehicleType;
         this.hourlyRate = hourlyRate;
         this.dailyCap = dailyCap;
         this.overnightSurcharge = overnightSurcharge;
+        this.gracePeriodMinutes = gracePeriodMinutes;
     }
 }

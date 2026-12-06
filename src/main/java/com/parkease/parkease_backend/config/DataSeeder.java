@@ -23,73 +23,58 @@ public class DataSeeder implements CommandLineRunner {
     private final RateCardRepository rateCardRepository;
 
     @Override
-    public void run(String... args) throws Exception {
+    public void run(String... args) {
+        // biar ga ke-seed dua kali
+        if (rateCardRepository.count() > 0) {
+            return;
+        }
         seedRateCards();
         seedParkingLots();
     }
 
     private void seedRateCards() {
-
         rateCardRepository.saveAll(List.of(
-                new RateCard(VehicleType.MOTORCYCLE, BigDecimal.valueOf(2000), BigDecimal.valueOf(15000), BigDecimal.valueOf(20000)),
-                new RateCard(VehicleType.CAR, BigDecimal.valueOf(5000), BigDecimal.valueOf(40000), BigDecimal.valueOf(50000)),
-                new RateCard(VehicleType.TRUCK, BigDecimal.valueOf(8000), BigDecimal.valueOf(70000), BigDecimal.valueOf(80000))
+                new RateCard(VehicleType.MOTORCYCLE, new BigDecimal("3000"), new BigDecimal("25000"), new BigDecimal("10000")),
+                new RateCard(VehicleType.CAR, new BigDecimal("5000"), new BigDecimal("50000"), new BigDecimal("20000")),
+                new RateCard(VehicleType.TRUCK, new BigDecimal("15000"), new BigDecimal("120000"), new BigDecimal("30000"))
         ));
     }
 
     private void seedParkingLots() {
-        populateMtaParkingLot();
-        populateGIParkingLot();
-        populatePIMParkingLot();
+        ParkingLot jkt = newLot("LOT-JKT01", "ParkEase Jakarta 01", "Jakarta Selatan");
+        jkt.addSlot("A-01", VehicleType.CAR, 0);
+        jkt.addSlot("A-02", VehicleType.CAR, 0);
+        jkt.addSlot("B-01", VehicleType.CAR, 1);
+        jkt.addSlot("M-01", VehicleType.MOTORCYCLE, 0);
+        jkt.addSlot("M-02", VehicleType.MOTORCYCLE, 0);
+        jkt.addSlot("T-01", VehicleType.TRUCK, 0);
+        parkingLotRepository.save(jkt);
+
+        parkingLotRepository.save(mallLot("LOT-MTA000", "Mall Taman Anggrek", "Jakarta Barat", "MTA"));
+        parkingLotRepository.save(mallLot("LOT-GI000", "Mall Grand Indonesia", "Jakarta Pusat", "GI"));
+        parkingLotRepository.save(mallLot("LOT-PIM000", "Pondok Indah Mall", "Jakarta Selatan", "PIM"));
     }
 
-    private void populateMtaParkingLot() {
-        ParkingLot parkingLot = new ParkingLot("LOT-MTA000", "Mall Taman Anggrek", "Jakarta Barat");
+    private ParkingLot mallLot(String lotId, String name, String location, String prefix) {
+        ParkingLot lot = newLot(lotId, name, location);
+        for (int floor = 0; floor <= 4; floor++) {
+            lot.addSlot(slotId(prefix, floor, 0), VehicleType.CAR, floor);
+            lot.addSlot(slotId(prefix, floor, 1), VehicleType.TRUCK, floor);
+            lot.addSlot(slotId(prefix, floor, 2), VehicleType.MOTORCYCLE, floor);
+        }
+        return lot;
+    }
 
+    private ParkingLot newLot(String lotId, String name, String location) {
+        ParkingLot lot = new ParkingLot(lotId, name, location);
         for (DayOfWeek day : DayOfWeek.values()) {
-            parkingLot.setOperatingHours(day, new OperatingHours(LocalTime.of(8, 0), LocalTime.of(22, 0)));
+            lot.setOperatingHours(day, new OperatingHours(LocalTime.of(8, 0), LocalTime.of(22, 0)));
         }
-
-        for (int i = 0; i <= 4; i++) {
-            parkingLot.addSlot(constructSlotId("MTA", i, 0), VehicleType.CAR, i);
-            parkingLot.addSlot(constructSlotId("MTA", i, 1), VehicleType.TRUCK, i);
-            parkingLot.addSlot(constructSlotId("MTA", i, 2), VehicleType.MOTORCYCLE, i);
-        }
-        parkingLotRepository.save(parkingLot);
+        return lot;
     }
 
-    private void populateGIParkingLot() {
-        ParkingLot parkingLot = new ParkingLot("LOT-GI000", "Mall Grand Indonesia", "Jakarta Pusat");
-
-        for (DayOfWeek day : DayOfWeek.values()) {
-            parkingLot.setOperatingHours(day, new OperatingHours(LocalTime.of(8, 0), LocalTime.of(22, 0)));
-        }
-
-        for (int i = 0; i <= 4; i++) {
-            parkingLot.addSlot(constructSlotId("GI", i, 0), VehicleType.CAR, i);
-            parkingLot.addSlot(constructSlotId("GI", i, 1), VehicleType.TRUCK, i);
-            parkingLot.addSlot(constructSlotId("GI", i, 2), VehicleType.MOTORCYCLE, i);
-        }
-        parkingLotRepository.save(parkingLot);
-    }
-
-    private void populatePIMParkingLot() {
-        ParkingLot parkingLot = new ParkingLot("LOT-PIM000", "Pondok Indah Mall", "Jakarta Pusat");
-
-        for (DayOfWeek day : DayOfWeek.values()) {
-            parkingLot.setOperatingHours(day, new OperatingHours(LocalTime.of(8, 0), LocalTime.of(22, 0)));
-        }
-
-        for (int i = 0; i <= 4; i++) {
-            parkingLot.addSlot(constructSlotId("PIM", i, 0), VehicleType.CAR, i);
-            parkingLot.addSlot(constructSlotId("PIM", i, 1), VehicleType.TRUCK, i);
-            parkingLot.addSlot(constructSlotId("PIM", i, 2), VehicleType.MOTORCYCLE, i);
-        }
-        parkingLotRepository.save(parkingLot);
-    }
-
-    private static String constructSlotId(String prefix, int floor, int counter){
+    // misal MTA-1002 = lantai 1 nomor 002
+    private static String slotId(String prefix, int floor, int counter) {
         return String.format("%s-%d%03d", prefix, floor, counter);
     }
-
 }

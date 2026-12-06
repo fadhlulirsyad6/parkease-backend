@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Entity
 @Getter
@@ -48,7 +47,11 @@ public class ParkingLot {
     }
 
     public Map<VehicleType, List<ParkingSlot>> getSlotsByType() {
-        return slots.stream().collect(Collectors.groupingBy(ParkingSlot::getVehicleType));
+        Map<VehicleType, List<ParkingSlot>> result = new EnumMap<>(VehicleType.class);
+        for (ParkingSlot slot : slots) {
+            result.computeIfAbsent(slot.getVehicleType(), type -> new ArrayList<>()).add(slot);
+        }
+        return result;
     }
 
     public ParkingSlot addSlot(String slotId, VehicleType type, int floorLevel) {

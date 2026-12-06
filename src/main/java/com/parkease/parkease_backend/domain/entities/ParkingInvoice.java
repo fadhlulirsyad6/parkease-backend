@@ -1,8 +1,9 @@
 package com.parkease.parkease_backend.domain.entities;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
 import lombok.AccessLevel;
-import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -16,16 +17,15 @@ import java.util.UUID;
 public class ParkingInvoice {
 
     @Id
-    private String invoiceId = UUID.randomUUID().toString();
+    private String invoiceId = "INV-" + UUID.randomUUID();
 
-    @OneToOne(optional = false, fetch = FetchType.LAZY)
-    @JoinColumn(name = "reservation_id", unique = true)
-    private Reservation reservation;
+    @Column(nullable = false, unique = true)
+    private String reservationId;
 
     @Column(nullable = false)
     private String customerId;
 
-    private long billedDurationMinutes;      // setelah dikurangi grace period
+    private long billedDurationMinutes; // udah dipotong grace period
 
     @Column(precision = 12, scale = 2) private BigDecimal baseAmount;
     @Column(precision = 12, scale = 2) private BigDecimal overnightSurchargeApplied;
@@ -34,12 +34,11 @@ public class ParkingInvoice {
 
     private LocalDateTime generatedAt;
 
-    @Builder
-    public ParkingInvoice(Reservation reservation, long billedDurationMinutes,
+    public ParkingInvoice(String reservationId, String customerId, long billedDurationMinutes,
                           BigDecimal baseAmount, BigDecimal overnightSurchargeApplied,
                           BigDecimal discountAmount, BigDecimal totalAmount) {
-        this.reservation = reservation;
-        this.customerId = reservation.getCustomerId();
+        this.reservationId = reservationId;
+        this.customerId = customerId;
         this.billedDurationMinutes = billedDurationMinutes;
         this.baseAmount = baseAmount;
         this.overnightSurchargeApplied = overnightSurchargeApplied;

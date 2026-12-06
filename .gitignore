@@ -31,3 +31,15 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Logs ###
+*.log
+
+### H2 file database (kalau suatu saat ganti dari in-memory) ###
+*.mv.db
+*.trace.db
+
+### OS ###
+.DS_Store
+Thumbs.db
+desktop.ini
